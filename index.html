@@ -1,20 +1,197 @@
 <!DOCTYPE html>
-
-<html>
+<html lang="zh-CN">
 <head>
-  <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
-  <title>Spoon-Knife</title>
-  <LINK href="styles.css" rel="stylesheet" type="text/css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>天气预报 · 当前天气与未来 7 天预报</title>
+  <meta name="description" content="简洁的天气预报网站，查看当前位置或任意城市的实时天气、逐小时预报与未来 7 天天气。">
+  <meta property="og:title" content="天气预报">
+  <meta property="og:description" content="查看实时天气、逐小时预报与未来 7 天天气。">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
 </head>
+<body data-theme="clear-day">
+  <a class="skip-link" href="#main">跳到主要内容</a>
 
-<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./" aria-label="天气预报首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" focusable="false">
+            <circle cx="32" cy="32" r="10" fill="#fbbf24"></circle>
+            <g stroke="#fbbf24" stroke-width="4" stroke-linecap="round">
+              <path d="M32 9v5M32 50v5M9 32h5M50 32h5M15.7 15.7l3.5 3.5M44.8 44.8l3.5 3.5M48.3 15.7l-3.5 3.5M19.2 44.8l-3.5 3.5"></path>
+            </g>
+          </svg>
+        </span>
+        <span class="brand-name">天气预报</span>
+      </a>
 
-<img src="forkit.gif" id="octocat" alt="" />
+      <div class="search" role="search">
+        <label class="sr-only" for="city-input">搜索城市</label>
+        <div class="search-box">
+          <span class="search-icon" data-icon="search" aria-hidden="true"></span>
+          <input id="city-input" type="text" placeholder="搜索城市，如：杭州" autocomplete="off" spellcheck="false"
+                 role="combobox" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false">
+          <button id="locate-btn" class="icon-btn" type="button" aria-label="使用我的位置" title="使用我的位置">
+            <span data-icon="locate" aria-hidden="true"></span>
+          </button>
+        </div>
+        <ul id="search-results" class="search-results" role="listbox" aria-label="城市搜索结果" hidden></ul>
+        <p id="search-status" class="sr-only" role="status" aria-live="polite"></p>
+      </div>
 
-<!-- Feel free to change this text here -->
-<p>
-  Fork me? Fork you, @octocat!Ok
-</p>
+      <div class="unit-toggle" role="group" aria-label="温度单位">
+        <button type="button" data-unit="c" class="is-active" aria-pressed="true">°C</button>
+        <button type="button" data-unit="f" aria-pressed="false">°F</button>
+      </div>
+    </div>
+  </header>
 
+  <main id="main" class="page">
+    <div id="banner" class="banner" role="status" hidden></div>
+
+    <div id="skeleton" class="skeleton" aria-hidden="true">
+      <div class="card sk-card">
+        <div class="sk sk-line sk-line--sm"></div>
+        <div class="sk sk-hero"></div>
+      </div>
+      <div class="sk-metrics">
+        <div class="card sk sk-metric"></div>
+        <div class="card sk sk-metric"></div>
+        <div class="card sk sk-metric"></div>
+      </div>
+      <div class="card sk-card">
+        <div class="sk sk-line sk-line--sm"></div>
+        <div class="sk sk-block"></div>
+      </div>
+    </div>
+
+    <section id="error" class="card error-card" hidden>
+      <h2>天气数据加载失败</h2>
+      <p id="error-message" class="muted"></p>
+      <button id="retry-btn" class="btn-primary" type="button">重试</button>
+    </section>
+
+    <div id="content" class="content" hidden>
+      <section class="card hero" aria-labelledby="place-name">
+        <div class="hero-top">
+          <div>
+            <h1 id="place-name">—</h1>
+            <p id="place-sub" class="place-sub"></p>
+          </div>
+          <div class="hero-meta">
+            <p id="updated-at" class="updated-at"></p>
+            <button id="refresh-btn" class="icon-btn" type="button" aria-label="刷新天气" title="刷新天气">
+              <span data-icon="refresh" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-main">
+          <div id="hero-icon" class="hero-icon"></div>
+          <div class="hero-temp">
+            <p class="temp-line">
+              <span id="temp-now" class="temp-value">--</span>
+              <span id="temp-unit" class="temp-unit">°C</span>
+            </p>
+            <p id="weather-desc" class="weather-desc"></p>
+          </div>
+
+          <dl class="hero-facts">
+            <div>
+              <dt>体感</dt>
+              <dd id="feels-like">—</dd>
+            </div>
+            <div>
+              <dt>最高 / 最低</dt>
+              <dd id="today-range">—</dd>
+            </div>
+            <div>
+              <dt>降水概率</dt>
+              <dd id="precip-prob">—</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="metrics" aria-label="详细天气指标">
+        <article class="card metric">
+          <span class="metric-icon" data-icon="drop" aria-hidden="true"></span>
+          <div class="metric-body">
+            <p class="metric-label">湿度</p>
+            <p id="m-humidity" class="metric-value">—</p>
+            <p id="m-humidity-sub" class="metric-sub"></p>
+          </div>
+        </article>
+
+        <article class="card metric">
+          <span class="metric-icon" data-icon="wind" aria-hidden="true"></span>
+          <div class="metric-body">
+            <p class="metric-label">风</p>
+            <p id="m-wind" class="metric-value">—</p>
+            <p id="m-wind-sub" class="metric-sub"></p>
+          </div>
+        </article>
+
+        <article class="card metric">
+          <span class="metric-icon" data-icon="pressure" aria-hidden="true"></span>
+          <div class="metric-body">
+            <p class="metric-label">气压</p>
+            <p id="m-pressure" class="metric-value">—</p>
+            <p id="m-pressure-sub" class="metric-sub"></p>
+          </div>
+        </article>
+
+        <article class="card metric">
+          <span class="metric-icon" data-icon="eye" aria-hidden="true"></span>
+          <div class="metric-body">
+            <p class="metric-label">能见度</p>
+            <p id="m-visibility" class="metric-value">—</p>
+            <p id="m-visibility-sub" class="metric-sub"></p>
+          </div>
+        </article>
+
+        <article class="card metric">
+          <span class="metric-icon" data-icon="uv" aria-hidden="true"></span>
+          <div class="metric-body">
+            <p class="metric-label">紫外线</p>
+            <p id="m-uv" class="metric-value">—</p>
+            <p id="m-uv-sub" class="metric-sub"></p>
+          </div>
+        </article>
+
+        <article class="card metric">
+          <span class="metric-icon" data-icon="sunrise" aria-hidden="true"></span>
+          <div class="metric-body">
+            <p class="metric-label">日出 / 日落</p>
+            <p id="m-sun" class="metric-value">—</p>
+            <p id="m-sun-sub" class="metric-sub"></p>
+          </div>
+        </article>
+      </section>
+
+      <section class="card section-card" aria-labelledby="hourly-title">
+        <h2 id="hourly-title">逐小时预报</h2>
+        <ol id="hourly-list" class="hourly-list"></ol>
+      </section>
+
+      <section class="card section-card" aria-labelledby="daily-title">
+        <h2 id="daily-title">未来 7 天</h2>
+        <ul id="daily-list" class="daily-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      数据来源 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
+      <span class="dot">·</span> 时区 <span id="tz">—</span>
+      <span class="dot">·</span> 更新时间 <span id="footer-updated">—</span>
+    </p>
+    <p class="footer-note">天气数据仅供参考，请以当地气象部门发布的信息为准。</p>
+  </footer>
 </body>
 </html>
